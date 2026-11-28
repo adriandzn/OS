@@ -504,60 +504,17 @@ public class CLook extends JFrame {
         Integer initialHead = parseInteger(headField.getText().trim());
         RequestParse parsed = parseRequests(requestsField.getText().trim());
         
-        // Separate requests based on the initial head position
-        int head = initialHead;
-        List<Integer> left = new ArrayList<>();
-        List<Integer> right = new ArrayList<>();
-        for (int request : parsed.values) {
-            if (request < head) {
-                left.add(request);
-            } else if (request > head) {
-                right.add(request);
-            } else {
-                right.add(request);
-            }
-        }
-        
-        // Sort the requests then create the order of requests
-        Collections.sort(left);
-        Collections.sort(right);
-        List<Integer> order = new ArrayList<>();
-        order.add(head);
-        if ("Upwards".equals(directionCombo.getSelectedItem())) {
-            order.addAll(right);
-            order.addAll(left);
-        } else {
-            Collections.sort(left, Collections.reverseOrder());
-            Collections.sort(right, Collections.reverseOrder());
-            order.addAll(left);
-            order.addAll(right);
-        }
-        
-        // Calculate total head movement
-        long movement = 0;
-        for (int i = 1; i < order.size(); i++) {
-            movement += Math.abs(order.get(i) - order.get(i - 1));
-        }
+        CLookAlgorithm.Result result = CLookAlgorithm.calculate(
+                parsed.values, initialHead, String.valueOf(directionCombo.getSelectedItem()));
+        long movement = result.movement;
         // Calculate average seek distance
         double average = (double) movement / parsed.values.size();
         totalMovementValue.setText(String.format("%.2f", (double) movement));
         averageSeekValue.setText(String.format("%.2f", average));
-        // Display order of serivce
-        sequenceValue.setText(join(order, "  →  "));
-        
-        // Head movement for each step
-        StringBuilder stepDetails = new StringBuilder();
-        for (int i = 1; i < order.size(); i++) {
-            int from = order.get(i - 1);
-            int to = order.get(i);
-            int distance = Math.abs(to - from);
-            stepDetails.append(String.format("Step %d: %d → %d = %d ms%n", i, from, to, distance));
-        }
-        stepDetails.append(String.format("Total movement: %d ms", movement));
-        stepMovementValue.setText(stepDetails.toString());
-        
+        sequenceValue.setText(join(result.order, "  →  "));
+        stepMovementValue.setText(result.stepDetails);
         // Send data to graph
-        chart.setSimulation(order, diskSize - 1);
+        chart.setSimulation(result.order, diskSize - 1);
     }
 
     

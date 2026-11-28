@@ -55,42 +55,6 @@ public class RoundRobin extends JFrame {
     private JTextArea queueArea;
     private GanttPanel ganttPanel;
 
-    //Stores the input values and calculated times for one process. 
-    private static class Process {
-        String id;
-        int arrivalTime;
-        int burstTime;
-        int remainingTime;
-        int completionTime;
-        int turnaroundTime;
-        int waitingTime;
-        int responseTime;
-        int firstStartTime;
-        int inputOrder;
-
-        Process(String id, int arrivalTime, int burstTime, int inputOrder) {
-            this.id = id;
-            this.arrivalTime = arrivalTime;
-            this.burstTime = burstTime;
-            this.remainingTime = burstTime;
-            this.inputOrder = inputOrder;
-            this.firstStartTime = -1;
-            this.responseTime = -1;
-        }
-    }
-
-    //Represents one continous block in the Gantt Chart
-    private static class Segment {
-        String processID;
-        int startTime;
-        int endTime;
-
-        Segment(String processID, int startTime, int endTime) {
-            this.processID = processID;
-            this.startTime = startTime;
-            this.endTime = endTime;
-        }
-    }
 
     public RoundRobin() {
         this(null);
@@ -375,7 +339,7 @@ public class RoundRobin extends JFrame {
         performanceLabel.setText("AVERAGE Response Time (RT): -     "
                 + "CPU Utilization: -     Throughput: -");
         queueArea.setText("");
-        ganttPanel.setSegments(new ArrayList<Segment>(), 0);
+        ganttPanel.setSegments(new ArrayList<RoundRobinAlgorithm.Segment>(), 0);
     }
 
     //Checks the inputs and runs the scheduling algorithm. 
@@ -396,7 +360,7 @@ public class RoundRobin extends JFrame {
         }
 
         int quantum = (Integer) quantumSpinner.getValue();
-        List<Process> processes = new ArrayList<Process>();
+        List<RoundRobinAlgorithm.Process> processes = new ArrayList<RoundRobinAlgorithm.Process>();
         Set<String> usedIDs = new HashSet<String>();
 
         try {
@@ -437,7 +401,7 @@ public class RoundRobin extends JFrame {
                             "Arrival Time and Burst Time must not exceed "
                             + MAX_TIME_VALUE + " ms. Check " + id + ".");
                 }
-                processes.add(new Process(id, arrival, burst, i));
+                processes.add(new RoundRobinAlgorithm.Process(id, arrival, burst, i));
             }
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this,
@@ -451,15 +415,15 @@ public class RoundRobin extends JFrame {
             return;
         }
 
-        List<Segment> gantt = new ArrayList<Segment>();
+        List<RoundRobinAlgorithm.Segment> gantt = new ArrayList<RoundRobinAlgorithm.Segment>();
         List<String> queueLog = new ArrayList<String>();
 
         int totalBusyTime = 0;
-        for (Process process : processes) {
+        for (RoundRobinAlgorithm.Process process : processes) {
             totalBusyTime += process.burstTime;
         }
 
-        int finalTime = executeRoundRobin(processes, quantum, gantt, queueLog);
+        int finalTime = RoundRobinAlgorithm.executeRoundRobin(processes, quantum, gantt, queueLog);
         displayResults(processes, totalBusyTime, finalTime);
         ganttPanel.setSegments(gantt, finalTime);
 
@@ -472,154 +436,7 @@ public class RoundRobin extends JFrame {
         queueArea.setCaretPosition(0);
     }
 
-    // Array-based Round Robin implementation, following the pasted program.
-    // Each process is represented by its index in the input arrays.
-    private int executeRoundRobin(List<Process> processes, int quantum,
-                                  List<Segment> gantt, List<String> queueLog) {
-        int n = processes.size();
-
-        int[] at = new int[n];
-        int[] bt = new int[n];
-        int[] rt = new int[n];
-        int[] ct = new int[n];
-        int[] tat = new int[n];
-        int[] wt = new int[n];
-        int[] response = new int[n];
-        int[] firstStart = new int[n];
-        boolean[] added = new boolean[n];
-
-        // A fixed integer array is used as the ready queue, just like the
-        // pasted implementation. front removes; rear appends.
-        int[] queue = new int[2000000];
-        int front = 0;
-        int rear = 0;
-        int time = 0;
-        int completed = 0;
-
-        for (int i = 0; i < n; i++) {
-            at[i] = processes.get(i).arrivalTime;
-            bt[i] = processes.get(i).burstTime;
-            rt[i] = bt[i];
-            firstStart[i] = -1;
-            response[i] = 0;
-        }
-
-        // Add processes that have arrived at the initial time.
-        rear = queueUpdation(time, n, at, added, queue, rear);
-
-        while (completed < n) {
-            // If no process is ready, move time forward to the next arrival.
-            if (front == rear) {
-                int nextArrival = Integer.MAX_VALUE;
-                for (int i = 0; i < n; i++) {
-                    if (!added[i] && at[i] < nextArrival) {
-                        nextArrival = at[i];
-                    }
-                }
-
-                if (nextArrival != Integer.MAX_VALUE && nextArrival > time) {
-                    queueLog.add("TIME " + time + "\n  CPU IDLE until time "
-                            + nextArrival + ". No process is ready.");
-                    addSegment(gantt, "IDLE", time, nextArrival);
-                    time = nextArrival;
-                }
-                rear = queueUpdation(time, n, at, added, queue, rear);
-                continue;
-            }
-
-            int current = queue[front++];
-
-            StringBuilder snapshot = new StringBuilder();
-            snapshot.append("TIME ").append(time).append("\n");
-            snapshot.append("  RUNNING: ").append(processes.get(current).id)
-                    .append(" [Remaining: ").append(rt[current]).append("]\n");
-            snapshot.append("  READY QUEUE: ");
-            if (front == rear) {
-                snapshot.append("EMPTY");
-            } else {
-                for (int i = front; i < rear; i++) {
-                    snapshot.append(processes.get(queue[i]).id);
-                    if (i < rear - 1) snapshot.append(" -> ");
-                }
-            }
-            snapshot.append("\n  TIME QUANTUM: ").append(quantum);
-            queueLog.add(snapshot.toString());
-
-            if (firstStart[current] == -1) {
-                firstStart[current] = time;
-                response[current] = firstStart[current] - at[current];
-            }
-
-            int startTime = time;
-            int executionTime = Math.min(quantum, rt[current]);
-            rt[current] -= executionTime;
-            time += executionTime;
-            addSegment(gantt, processes.get(current).id, startTime, time);
-
-            // Add every process that arrived during this time slice before
-            // placing the interrupted process at the back of the queue.
-            rear = queueUpdation(time, n, at, added, queue, rear);
-
-            if (rt[current] > 0) {
-                rear = queueMaintainence(queue, rear, current);
-                queueLog.add("  " + processes.get(current).id
-                        + " used its time quantum and was placed at the end "
-                        + "of the ready queue. Remaining time: "
-                        + rt[current] + ".");
-            } else {
-                ct[current] = time;
-                completed++;
-                queueLog.add("  " + processes.get(current).id
-                        + " COMPLETED at time " + time + ".");
-            }
-        }
-
-        // Calculate CT, TAT and WT using the same array-based formulas.
-        for (int i = 0; i < n; i++) {
-            tat[i] = ct[i] - at[i];
-            wt[i] = tat[i] - bt[i];
-
-            Process process = processes.get(i);
-            process.completionTime = ct[i];
-            process.turnaroundTime = tat[i];
-            process.waitingTime = wt[i];
-            process.responseTime = response[i];
-        }
-
-        return time;
-    }
-
-    // Adds newly arrived processes to the integer-array ready queue once.
-    private int queueUpdation(int currentTime, int n, int[] at,
-                              boolean[] added, int[] queue, int rear) {
-        for (int i = 0; i < n; i++) {
-            if (at[i] <= currentTime && !added[i]) {
-                queue[rear++] = i;
-                added[i] = true;
-            }
-        }
-        return rear;
-    }
-
-    // Places a process that did not finish within its quantum at the rear.
-    private int queueMaintainence(int[] queue, int rear, int processIndex) {
-        queue[rear++] = processIndex;
-        return rear;
-    }
-
-    private void addSegment(List<Segment> gantt, String processID,
-                            int start, int end) {
-        if (!gantt.isEmpty()) {
-            Segment last = gantt.get(gantt.size() - 1);
-            if (last.processID.equals(processID) && last.endTime == start) {
-                last.endTime = end;
-                return;
-            }
-        }
-        gantt.add(new Segment(processID, start, end));
-    }
-
-    private void displayResults(List<Process> processes,
+    private void displayResults(List<RoundRobinAlgorithm.Process> processes,
                                 int totalBusyTime, int finalTime) {
         resultModel.setRowCount(0);
 
@@ -628,7 +445,7 @@ public class RoundRobin extends JFrame {
         int totalWT = 0;
         int totalRT = 0;
 
-        for (Process p : processes) {
+        for (RoundRobinAlgorithm.Process p : processes) {
             resultModel.addRow(new Object[]{
                     p.id, p.arrivalTime, p.burstTime,
                     p.completionTime, p.turnaroundTime,
@@ -671,7 +488,7 @@ public class RoundRobin extends JFrame {
     }
 
     private static class GanttPanel extends JPanel {
-        private List<Segment> segments = new ArrayList<Segment>();
+        private List<RoundRobinAlgorithm.Segment> segments = new ArrayList<RoundRobinAlgorithm.Segment>();
 
         private static final Color[] PROCESS_COLORS = {
                 new Color(248, 210, 213),
@@ -687,8 +504,8 @@ public class RoundRobin extends JFrame {
             setBorder(BorderFactory.createEmptyBorder(25, 20, 25, 20));
         }
 
-        void setSegments(List<Segment> newSegments, int endTime) {
-            segments = new ArrayList<Segment>(newSegments);
+        void setSegments(List<RoundRobinAlgorithm.Segment> newSegments, int endTime) {
+            segments = new ArrayList<RoundRobinAlgorithm.Segment>(newSegments);
             revalidate();
             repaint();
         }
@@ -696,7 +513,7 @@ public class RoundRobin extends JFrame {
         @Override
         public Dimension getPreferredSize() {
             int width = 80;
-            for (Segment segment : segments) {
+            for (RoundRobinAlgorithm.Segment segment : segments) {
                 width += Math.max(75,
                         (segment.endTime - segment.startTime) * 35) + 2;
             }
@@ -729,7 +546,7 @@ public class RoundRobin extends JFrame {
             int blockHeight = 55;
 
             for (int i = 0; i < segments.size(); i++) {
-                Segment segment = segments.get(i);
+                RoundRobinAlgorithm.Segment segment = segments.get(i);
                 int duration = segment.endTime - segment.startTime;
                 int width = Math.max(75, duration * 35);
 
@@ -756,7 +573,7 @@ public class RoundRobin extends JFrame {
                 x += width;
             }
 
-            Segment last = segments.get(segments.size() - 1);
+            RoundRobinAlgorithm.Segment last = segments.get(segments.size() - 1);
             g2.setFont(new Font("Arial", Font.PLAIN, 12));
             g2.drawString(String.valueOf(last.endTime),
                     x - 3, y + blockHeight + 23);

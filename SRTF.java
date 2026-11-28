@@ -34,22 +34,18 @@ import javax.swing.table.DefaultTableModel;
 public class SRTF extends JFrame {
     private final JFrame mainMenu;
 
-    // 1. VARIABLES USED BY THE PROGRAM
+    // VARIABLES USED BY THE PROGRAM
 
     // Colors used in the interface
-
     private static final Color DARK_GREEN = new Color(30, 75, 66);
     private static final Color LIGHT_GREEN = new Color(226, 239, 233);
-    private static final int MAX_TIME_VALUE = 1000;
 
     // Input section: process count and input table
-
     private JSpinner processCountSpinner;
     private JTable inputTable;
     private DefaultTableModel inputModel;
 
     // Output section: results table
-
     private JTable resultTable;
     private DefaultTableModel resultModel;
 
@@ -59,50 +55,11 @@ public class SRTF extends JFrame {
     private JLabel performanceLabel;
 
     // Other interface variables: queue and Gantt Chart
-
     private JTextArea queueArea;
     private GanttPanel ganttPanel;
 
-    // 2. PROCESS AND GANTT CHART DATA
 
-    // Stores the input and calculated values for one process
-
-    // Stores the details and computed times of each process
-    private static class Process {
-        String id;             // Process name, such as P1 or P2
-        int arrivalTime;       // Time when the process enters the ready queue
-        int burstTime;         // Total CPU time needed by the process
-        int remainingTime;     // CPU time the process still needs
-        int completionTime;    // Time when the process finishes
-        int turnaroundTime;    // Completion Time - Arrival Time
-        int waitingTime;       // Turnaround Time - Burst Time
-        int responseTime = -1; // First time the process gets the CPU
-        int inputOrder;        // Original row position in the input table
-
-        Process(String id, int arrivalTime, int burstTime, int inputOrder) {
-            this.id = id;
-            this.arrivalTime = arrivalTime;
-            this.burstTime = burstTime;
-            this.remainingTime = burstTime;
-            this.inputOrder = inputOrder;
-        }
-    }
-
-    // Stores one block in the Gantt Chart and its start/end time
-    private static class Segment {
-        String processID; // Process shown in this Gantt Chart block
-        int startTime;    // Start of this block
-        int endTime;      // End of this block
-
-        Segment(String processID, int startTime, int endTime) {
-            this.processID = processID;
-            this.startTime = startTime;
-            this.endTime = endTime;
-        }
-    }
-
-    // 3. WINDOW SETUP
-
+    // WINDOW SETUP
     public SRTF() {
         this(null);
     }
@@ -128,7 +85,7 @@ public class SRTF extends JFrame {
         generateInputRows();
     }
 
-    // 4. UI SECTION - NAVIGATION, HEADER AND MAIN LAYOUT
+    // UI SECTION - NAVIGATION, HEADER AND MAIN LAYOUT
 
     // Creates the Go Back to Main Menu and Exit buttons
     private JPanel createNavigationPanel() {
@@ -179,7 +136,6 @@ public class SRTF extends JFrame {
     }
 
     // Creates the main area and places the input and output sections
-
     private JPanel createMainContent() {
         JPanel main = new JPanel(new BorderLayout(10, 10));
         main.setBackground(Color.WHITE);
@@ -200,7 +156,6 @@ public class SRTF extends JFrame {
     }
 
     // Builds the process input table and its buttons
-
     private JPanel createInputPanel() {
         JPanel panel = new JPanel(new BorderLayout(8, 8));
         panel.setBackground(Color.WHITE);
@@ -333,14 +288,12 @@ public class SRTF extends JFrame {
         return tabs;
     }
 
-    // 5. INPUT BUTTON FUNCTIONS
+    // INPUT BUTTON FUNCTIONS
 
     // Creates the blank rows based on the selected process count
     private void generateInputRows() {
         if (inputTable != null && inputTable.isEditing()) {
-            if (!inputTable.getCellEditor().stopCellEditing()) {
-                return;
-            }
+            inputTable.getCellEditor().stopCellEditing();
         }
 
         inputModel.setRowCount(0);
@@ -354,9 +307,7 @@ public class SRTF extends JFrame {
     // Loads the provided sample process data into the input table
     private void loadSampleData() {
         if (inputTable.isEditing()) {
-            if (!inputTable.getCellEditor().stopCellEditing()) {
-                return;
-            }
+            inputTable.getCellEditor().stopCellEditing();
         }
 
         Object[][] sample = {
@@ -376,7 +327,19 @@ public class SRTF extends JFrame {
             inputModel.addRow(process);
         }
 
-        clearOutputs();
+        resultModel.setRowCount(0);
+
+        totalLabel.setText("TOTAL Completion Time (CT): -     "
+                + "TOTAL Turnaround Time (TAT): -     "
+                + "TOTAL Waiting Time (WT): -");
+
+        averageLabel.setText("AVERAGE Completion Time (CT): -     "
+                + "AVERAGE Turnaround Time (TAT): -     "
+                + "AVERAGE Waiting Time (WT): -");
+
+        performanceLabel.setText("AVERAGE Response Time (RT): -     CPU Utilization: -     Throughput: -");
+        queueArea.setText("");
+        ganttPanel.setSegments(new ArrayList<SRTFAlgorithm.Segment>());
     }
 
     // Clears the previous results and returns the input table to its defaults
@@ -384,8 +347,18 @@ public class SRTF extends JFrame {
         // Restore the default of 10 processes, matching the Round Robin module.
         processCountSpinner.setModel(new SpinnerNumberModel(10, 1, 20, 1));
         generateInputRows();
-        clearOutputs();
+        resultModel.setRowCount(0);
+        totalLabel.setText("TOTAL Completion Time (CT): -     "
+                + "TOTAL Turnaround Time (TAT): -     "
+                + "TOTAL Waiting Time (WT): -");
+        averageLabel.setText("AVERAGE Completion Time (CT): -     "
+                + "AVERAGE Turnaround Time (TAT): -     "
+                + "AVERAGE Waiting Time (WT): -");
+        performanceLabel.setText("AVERAGE Response Time (RT): -     CPU Utilization: -     Throughput: -");
+        queueArea.setText("");
+        ganttPanel.setSegments(new ArrayList<SRTFAlgorithm.Segment>());
     }
+
 
     // Clears all calculated results, matching the Round Robin module.
     private void clearOutputs() {
@@ -398,16 +371,13 @@ public class SRTF extends JFrame {
                 + "AVERAGE Waiting Time (WT): -");
         performanceLabel.setText("AVERAGE Response Time (RT): -     CPU Utilization: -     Throughput: -");
         queueArea.setText("");
-        ganttPanel.setSegments(new ArrayList<Segment>());
+        ganttPanel.setSegments(new ArrayList<SRTFAlgorithm.Segment>());
     }
 
-    // 6. CHECK INPUT AND START THE SRTF CALCULATION
-
+    // CHECK INPUT AND START THE SRTF CALCULATION
     private void calculateScheduling() {
         if (inputTable.isEditing()) {
-            if (!inputTable.getCellEditor().stopCellEditing()) {
-                return;
-            }
+            inputTable.getCellEditor().stopCellEditing();
         }
 
         // Remove previous results so invalid new input cannot leave stale results visible.
@@ -423,61 +393,41 @@ public class SRTF extends JFrame {
         }
 
         // Read the values from the table and validate every process.
-        List<Process> processes = new ArrayList<Process>();
+        List<SRTFAlgorithm.Process> processes = new ArrayList<SRTFAlgorithm.Process>();
         Set<String> usedIDs = new HashSet<String>();
 
         try {
             for (int i = 0; i < count; i++) {
-                Object idValue = inputModel.getValueAt(i, 0);
-                String id = idValue == null ? "" : idValue.toString().trim();
+                String id = String.valueOf(inputModel.getValueAt(i, 0)).trim();
 
                 if (id.isEmpty()) {
-                    throw new IllegalArgumentException(
-                            "Process ID cannot be empty. Check row " + (i + 1) + ".");
+                    id = "P" + (i + 1);
                 }
 
                 if (!usedIDs.add(id.toLowerCase())) {
                     throw new IllegalArgumentException("Duplicate Process ID: " + id);
                 }
 
-                Object arrivalValue = inputModel.getValueAt(i, 1);
-                Object burstValue = inputModel.getValueAt(i, 2);
+                int arrival = Integer.parseInt(
+                        String.valueOf(inputModel.getValueAt(i, 1)).trim());
+                int burst = Integer.parseInt(
+                        String.valueOf(inputModel.getValueAt(i, 2)).trim());
 
-                if (arrivalValue == null || arrivalValue.toString().trim().isEmpty()) {
+                if (arrival < 0 || arrival > 1000) {
                     throw new IllegalArgumentException(
-                            "Arrival Time cannot be empty. Check " + id + ".");
+                            "Arrival Time must be between 0 and 1000. Check " + id + ".");
                 }
 
-                if (burstValue == null || burstValue.toString().trim().isEmpty()) {
+                if (burst <= 0 || burst > 1000) {
                     throw new IllegalArgumentException(
-                            "Burst Time cannot be empty. Check " + id + ".");
+                            "Burst Time must be between 1 and 1000. Check " + id + ".");
                 }
 
-                int arrival = Integer.parseInt(arrivalValue.toString().trim());
-                int burst = Integer.parseInt(burstValue.toString().trim());
-
-                if (arrival < 0) {
-                    throw new IllegalArgumentException(
-                            "Arrival Time cannot be negative. Check " + id + ".");
-                }
-
-                if (burst <= 0) {
-                    throw new IllegalArgumentException(
-                            "Burst Time must be greater than zero. Check " + id + ".");
-                }
-
-                if (arrival > MAX_TIME_VALUE || burst > MAX_TIME_VALUE) {
-                    throw new IllegalArgumentException(
-                            "Arrival Time and Burst Time must not exceed "
-                            + MAX_TIME_VALUE + " ms. Check " + id + ".");
-                }
-
-                processes.add(new Process(id, arrival, burst, i));
+                processes.add(new SRTFAlgorithm.Process(id, arrival, burst, i));
             }
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this,
-                    "Arrival Time and Burst Time must be valid whole numbers. "
-                    + "Do not use letters, decimals, or values outside the allowed range.",
+                    "Arrival Time and Burst Time must be whole numbers.",
                     "Invalid Input", JOptionPane.ERROR_MESSAGE);
             return;
         } catch (IllegalArgumentException ex) {
@@ -487,10 +437,10 @@ public class SRTF extends JFrame {
         }
 
         // These lists will hold the Gantt Chart blocks and queue history
-        List<Segment> gantt = new ArrayList<Segment>();
+        List<SRTFAlgorithm.Segment> gantt = new ArrayList<SRTFAlgorithm.Segment>();
         List<String> queueLog = new ArrayList<String>();
 
-        executeSRTF(processes, gantt, queueLog);
+        SRTFAlgorithm.executeSRTF(processes, gantt, queueLog);
         ganttPanel.setSegments(gantt);
         displayResults(processes);
 
@@ -503,106 +453,8 @@ public class SRTF extends JFrame {
         queueArea.setCaretPosition(0);
     }
 
-    // 7. SRTF ALGORITHM
-
-    // At every time unit, choose the arrived process with the shortest
-    // remaining burst time. This is preemptive, so the choice is checked again.
-    private void executeSRTF(List<Process> processes,
-                             List<Segment> gantt,
-                             List<String> queueLog) {
-        // Step 1: Sort processes by arrival time, like the reference code
-        List<Process> sorted = new ArrayList<Process>(processes);
-        sorted.sort(Comparator.comparingInt(p -> p.arrivalTime));
-
-        int time = 0;
-        int completed = 0;
-        int total = sorted.size();
-
-        // Continue until every process has finished
-        while (completed < total) {
-            Process running = null;
-            List<Process> readyQueue = new ArrayList<Process>();
-
-            // Step 2: Find the arrived process with the shortest remaining time
-            for (Process p : sorted) {
-                if (p.arrivalTime <= time && p.remainingTime > 0 &&
-                        (running == null ||
-                         p.remainingTime < running.remainingTime)) {
-                    running = p;
-                }
-
-                if (p.arrivalTime <= time && p.remainingTime > 0) {
-                    readyQueue.add(p);
-                }
-            }
-
-            // Step 3: If no process is ready, move time forward while CPU is idle
-            if (running == null) {
-                queueLog.add("TIME " + time + "\n  CPU IDLE - No process has arrived.");
-                addSegment(gantt, "IDLE", time, time + 1);
-                time++;
-                continue;
-            }
-
-            // Step 4: Sort the queue only for displaying it on the screen
-            // The running process was already selected using the reference logic
-            readyQueue.sort(Comparator
-                    .comparingInt((Process p) -> p.remainingTime)
-                    .thenComparingInt(p -> p.arrivalTime)
-                    .thenComparingInt(p -> p.inputOrder));
-
-            // Step 5: Record response time the first time this process runs
-            if (running.responseTime == -1) {
-                running.responseTime = time - running.arrivalTime;
-            }
-
-            StringBuilder snapshot = new StringBuilder("TIME " + time + "\n");
-            for (int i = 0; i < readyQueue.size(); i++) {
-                Process p = readyQueue.get(i);
-                snapshot.append("  ").append(p.id)
-                        .append(" [Remaining: ").append(p.remainingTime)
-                        .append(", ").append(p == running ? "RUNNING" : "READY")
-                        .append("]");
-                if (i < readyQueue.size() - 1) snapshot.append("  ->");
-                snapshot.append("\n");
-            }
-            queueLog.add(snapshot.toString());
-
-            // Step 6: Run the selected process for one time unit
-            addSegment(gantt, running.id, time, time + 1);
-            running.remainingTime--;
-            time++;
-
-            // Step 7: If no time is left, calculate its final times
-            if (running.remainingTime == 0) {
-                running.completionTime = time;
-                running.turnaroundTime = time - running.arrivalTime;
-                running.waitingTime = running.turnaroundTime - running.burstTime;
-                completed++;
-            }
-        }
-    }
-
-    // 8. GANTT CHART DATA
-
-    // Combines consecutive time units of the same process into one block
-    private void addSegment(List<Segment> gantt, String processID,
-                            int start, int end) {
-        if (!gantt.isEmpty()) {
-            Segment last = gantt.get(gantt.size() - 1);
-
-            if (last.processID.equals(processID) && last.endTime == start) {
-                last.endTime = end;
-                return;
-            }
-        }
-
-        gantt.add(new Segment(processID, start, end));
-    }
-
-    // 9. DISPLAY RESULTS AND CALCULATE TOTALS / AVERAGES
-
-    private void displayResults(List<Process> processes) {
+    // DISPLAY RESULTS AND CALCULATE TOTALS / AVERAGES
+    private void displayResults(List<SRTFAlgorithm.Process> processes) {
         resultModel.setRowCount(0);
 
         // CT  = time when a process finishes
@@ -616,7 +468,7 @@ public class SRTF extends JFrame {
         int totalRT = 0;
         int totalBurst = 0;
 
-        for (Process p : processes) {
+        for (SRTFAlgorithm.Process p : processes) {
             resultModel.addRow(new Object[]{
                 p.id,
                 p.arrivalTime,
@@ -664,18 +516,17 @@ public class SRTF extends JFrame {
                 (double) totalRT / n, cpuUtilization, throughput));
     }
 
-    // 10. GANTT CHART UI - DRAWING THE CHART
-
+    // GANTT CHART UI - DRAWING THE CHART
     private static class GanttPanel extends JPanel {
-        private List<Segment> segments = new ArrayList<Segment>();
+        private List<SRTFAlgorithm.Segment> segments = new ArrayList<SRTFAlgorithm.Segment>();
 
         GanttPanel() {
             setBackground(Color.WHITE);
             setBorder(BorderFactory.createEmptyBorder(25, 20, 25, 20));
         }
 
-        void setSegments(List<Segment> newSegments) {
-            segments = new ArrayList<Segment>(newSegments);
+        void setSegments(List<SRTFAlgorithm.Segment> newSegments) {
+            segments = new ArrayList<SRTFAlgorithm.Segment>(newSegments);
             revalidate();
             repaint();
         }
@@ -683,7 +534,7 @@ public class SRTF extends JFrame {
         @Override
         public Dimension getPreferredSize() {
             int width = 80;
-            for (Segment s : segments) {
+            for (SRTFAlgorithm.Segment s : segments) {
                 width += Math.max(75, (s.endTime - s.startTime) * 35);
             }
             return new Dimension(Math.max(800, width), 190);
@@ -723,7 +574,7 @@ public class SRTF extends JFrame {
             g2.drawString("CPU EXECUTION ORDER", 30, 25);
 
             for (int i = 0; i < segments.size(); i++) {
-                Segment s = segments.get(i);
+                SRTFAlgorithm.Segment s = segments.get(i);
                 int width = Math.max(75, (s.endTime - s.startTime) * 35);
 
                 Color fill = s.processID.equals("IDLE")
@@ -748,7 +599,7 @@ public class SRTF extends JFrame {
                 g2.setFont(new Font("Arial", Font.BOLD, 13));
             }
 
-            Segment last = segments.get(segments.size() - 1);
+            SRTFAlgorithm.Segment last = segments.get(segments.size() - 1);
             g2.setFont(new Font("Arial", Font.PLAIN, 12));
             g2.drawString(String.valueOf(last.endTime), x - 3, y + height + 23);
 
@@ -756,8 +607,7 @@ public class SRTF extends JFrame {
         }
     }
 
-    // 11. MAIN METHOD - START THE APPLICATION
-
+    // MAIN METHOD - START THE APPLICATION
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             SRTF app = new SRTF();
