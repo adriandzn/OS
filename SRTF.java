@@ -40,6 +40,7 @@ public class SRTF extends JFrame {
 
     private static final Color DARK_GREEN = new Color(30, 75, 66);
     private static final Color LIGHT_GREEN = new Color(226, 239, 233);
+    private static final int MAX_TIME_VALUE = 1000;
 
     // Input section: process count and input table
 
@@ -337,7 +338,9 @@ public class SRTF extends JFrame {
     // Creates the blank rows based on the selected process count
     private void generateInputRows() {
         if (inputTable != null && inputTable.isEditing()) {
-            inputTable.getCellEditor().stopCellEditing();
+            if (!inputTable.getCellEditor().stopCellEditing()) {
+                return;
+            }
         }
 
         inputModel.setRowCount(0);
@@ -351,7 +354,9 @@ public class SRTF extends JFrame {
     // Loads the provided sample process data into the input table
     private void loadSampleData() {
         if (inputTable.isEditing()) {
-            inputTable.getCellEditor().stopCellEditing();
+            if (!inputTable.getCellEditor().stopCellEditing()) {
+                return;
+            }
         }
 
         Object[][] sample = {
@@ -371,19 +376,7 @@ public class SRTF extends JFrame {
             inputModel.addRow(process);
         }
 
-        resultModel.setRowCount(0);
-
-        totalLabel.setText("TOTAL Completion Time (CT): -     "
-                + "TOTAL Turnaround Time (TAT): -     "
-                + "TOTAL Waiting Time (WT): -");
-
-        averageLabel.setText("AVERAGE Completion Time (CT): -     "
-                + "AVERAGE Turnaround Time (TAT): -     "
-                + "AVERAGE Waiting Time (WT): -");
-
-        performanceLabel.setText("AVERAGE Response Time (RT): -     CPU Utilization: -     Throughput: -");
-        queueArea.setText("");
-        ganttPanel.setSegments(new ArrayList<Segment>());
+        clearOutputs();
     }
 
     // Clears the previous results and returns the input table to its defaults
@@ -391,6 +384,11 @@ public class SRTF extends JFrame {
         // Restore the default of 10 processes, matching the Round Robin module.
         processCountSpinner.setModel(new SpinnerNumberModel(10, 1, 20, 1));
         generateInputRows();
+        clearOutputs();
+    }
+
+    // Clears all calculated results, matching the Round Robin module.
+    private void clearOutputs() {
         resultModel.setRowCount(0);
         totalLabel.setText("TOTAL Completion Time (CT): -     "
                 + "TOTAL Turnaround Time (TAT): -     "
@@ -407,8 +405,13 @@ public class SRTF extends JFrame {
 
     private void calculateScheduling() {
         if (inputTable.isEditing()) {
-            inputTable.getCellEditor().stopCellEditing();
+            if (!inputTable.getCellEditor().stopCellEditing()) {
+                return;
+            }
         }
+
+        // Remove previous results so invalid new input cannot leave stale results visible.
+        clearOutputs();
 
         int count = inputModel.getRowCount();
 
@@ -419,42 +422,62 @@ public class SRTF extends JFrame {
             return;
         }
 
-        // Read the values from the table and check if they are valid
+        // Read the values from the table and validate every process.
         List<Process> processes = new ArrayList<Process>();
         Set<String> usedIDs = new HashSet<String>();
 
         try {
             for (int i = 0; i < count; i++) {
-                String id = String.valueOf(inputModel.getValueAt(i, 0)).trim();
+                Object idValue = inputModel.getValueAt(i, 0);
+                String id = idValue == null ? "" : idValue.toString().trim();
 
                 if (id.isEmpty()) {
-                    id = "P" + (i + 1);
+                    throw new IllegalArgumentException(
+                            "Process ID cannot be empty. Check row " + (i + 1) + ".");
                 }
 
                 if (!usedIDs.add(id.toLowerCase())) {
                     throw new IllegalArgumentException("Duplicate Process ID: " + id);
                 }
 
-                int arrival = Integer.parseInt(
-                        String.valueOf(inputModel.getValueAt(i, 1)).trim());
-                int burst = Integer.parseInt(
-                        String.valueOf(inputModel.getValueAt(i, 2)).trim());
+                Object arrivalValue = inputModel.getValueAt(i, 1);
+                Object burstValue = inputModel.getValueAt(i, 2);
 
-                if (arrival < 0 || arrival > 1000) {
+                if (arrivalValue == null || arrivalValue.toString().trim().isEmpty()) {
                     throw new IllegalArgumentException(
-                            "Arrival Time must be between 0 and 1000. Check " + id + ".");
+                            "Arrival Time cannot be empty. Check " + id + ".");
                 }
 
-                if (burst <= 0 || burst > 1000) {
+                if (burstValue == null || burstValue.toString().trim().isEmpty()) {
                     throw new IllegalArgumentException(
-                            "Burst Time must be between 1 and 1000. Check " + id + ".");
+                            "Burst Time cannot be empty. Check " + id + ".");
+                }
+
+                int arrival = Integer.parseInt(arrivalValue.toString().trim());
+                int burst = Integer.parseInt(burstValue.toString().trim());
+
+                if (arrival < 0) {
+                    throw new IllegalArgumentException(
+                            "Arrival Time cannot be negative. Check " + id + ".");
+                }
+
+                if (burst <= 0) {
+                    throw new IllegalArgumentException(
+                            "Burst Time must be greater than zero. Check " + id + ".");
+                }
+
+                if (arrival > MAX_TIME_VALUE || burst > MAX_TIME_VALUE) {
+                    throw new IllegalArgumentException(
+                            "Arrival Time and Burst Time must not exceed "
+                            + MAX_TIME_VALUE + " ms. Check " + id + ".");
                 }
 
                 processes.add(new Process(id, arrival, burst, i));
             }
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this,
-                    "Arrival Time and Burst Time must be whole numbers.",
+                    "Arrival Time and Burst Time must be valid whole numbers. "
+                    + "Do not use letters, decimals, or values outside the allowed range.",
                     "Invalid Input", JOptionPane.ERROR_MESSAGE);
             return;
         } catch (IllegalArgumentException ex) {
