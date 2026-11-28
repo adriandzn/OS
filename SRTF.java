@@ -440,14 +440,14 @@ public class SRTF extends JFrame {
                 int burst = Integer.parseInt(
                         String.valueOf(inputModel.getValueAt(i, 2)).trim());
 
-                if (arrival < 0) {
+                if (arrival < 0 || arrival > 1000) {
                     throw new IllegalArgumentException(
-                            "Arrival Time cannot be negative. Check " + id + ".");
+                            "Arrival Time must be between 0 and 1000. Check " + id + ".");
                 }
 
-                if (burst <= 0) {
+                if (burst <= 0 || burst > 1000) {
                     throw new IllegalArgumentException(
-                            "Burst Time must be greater than zero. Check " + id + ".");
+                            "Burst Time must be between 1 and 1000. Check " + id + ".");
                 }
 
                 processes.add(new Process(id, arrival, burst, i));

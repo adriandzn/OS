@@ -39,7 +39,7 @@ public class RoundRobin extends JFrame {
     private static final Color PRIMARY_RED = new Color(160, 35, 45);
     private static final Color LIGHT_RED = new Color(248, 226, 228);
     private static final int BASE_PIXELS_PER_TIME_UNIT = 35;
-    private static final int MAX_TIME_VALUE = 10000;
+    private static final int MAX_TIME_VALUE = 1000;
 
     //Track whether the current input is from the sample-data button
     private JSpinner processCountSpinner;
