@@ -14,7 +14,7 @@ public class CLook extends JFrame {
 	
     // Main menu reference and input limits
     private final JFrame mainMenu;
-    private static final int MAX_DISK_SIZE = 200;
+    private static final int MAX_DISK_SIZE = 10000;
     private static final int MAX_REQUESTS = 100;
     
     // User inputs
@@ -97,7 +97,7 @@ public class CLook extends JFrame {
         c.fill = GridBagConstraints.HORIZONTAL;
         c.weightx = 1;
         addInputRow(inputCard, c, 0, "Disk size", diskSizeField,
-                "Enter the total number of cylinders. Maximum disk size: 200. Example: 200", maxError);
+                "Enter the total number of cylinders. Maximum disk size: 10000. Example: 200", maxError);
         addInputRow(inputCard, c, 1, "Current read/write head position", headField,
                 "Must be from 0 to disk size - 1. Example: 67", headError);
         requestsField.setFont(new Font("SansSerif", Font.PLAIN, 14));
@@ -370,7 +370,7 @@ public class CLook extends JFrame {
         if (diskSizeText.isEmpty()) setError(maxError, "Required.");
         else if (diskSize == null) setError(maxError, "Enter a whole number.");
         else if (diskSize < 1 || diskSize > MAX_DISK_SIZE)
-            setError(maxError, "Disk size must be from 1 to 200.");
+            setError(maxError, "Disk size must be from 1 to 10000.");
         else { setError(maxError, " "); maxValid = true; }
         
         // Head Position
